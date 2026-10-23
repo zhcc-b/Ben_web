@@ -339,7 +339,7 @@
         .hero-card::after {
             content: "";
             position: absolute;
-            inset: -18%;
+            inset: 0;
             z-index: 0;
             pointer-events: none;
             opacity: 0.78;
@@ -348,7 +348,6 @@
                 radial-gradient(circle 170px at var(--fluid-x) var(--fluid-y), rgba(225, 255, 113, 0.18), transparent 62%),
                 radial-gradient(circle 320px at 18% 92%, rgba(116, 214, 180, 0.12), transparent 72%);
             filter: blur(18px) saturate(1.1);
-            transform: scale(1.04);
             transition: opacity 0.3s ease;
         }
 
@@ -388,7 +387,7 @@
             opacity: 0;
             transform: translateY(0.72em);
             animation: character-rise 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            animation-delay: calc(90ms + (var(--char-index) * 28ms));
+            animation-delay: calc(60ms + (var(--char-index) * 9ms));
             will-change: transform, opacity;
         }
 
@@ -406,7 +405,7 @@
 
         .motion-ready .content > .panel:not(.hero-card) {
             opacity: 0;
-            transform: translateY(72px) scale(0.985);
+            transform: none;
             transform-origin: 50% 100%;
             transition:
                 opacity 0.72s ease,
@@ -742,61 +741,6 @@
             display: none;
         }
 
-        html.is-measuring-stack .content > .panel {
-            position: relative !important;
-            top: auto !important;
-        }
-
-        @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
-            .content::after {
-                content: "";
-                display: block;
-                height: calc(100vh - 48px);
-                pointer-events: none;
-            }
-
-            .hero-card {
-                position: sticky;
-                top: 24px;
-                align-self: start;
-                z-index: 0;
-            }
-
-            .content > .panel:not(.hero-card) {
-                position: sticky;
-                top: 24px;
-                align-self: start;
-                min-height: calc(100vh - 48px);
-                scroll-margin-top: 24px;
-                background: var(--panel-solid);
-                backdrop-filter: none;
-            }
-
-            #about {
-                z-index: 1;
-            }
-
-            #experience {
-                z-index: 2;
-            }
-
-            #education {
-                z-index: 3;
-            }
-
-            #skills {
-                z-index: 4;
-            }
-
-            #projects {
-                z-index: 5;
-            }
-
-            #contact {
-                z-index: 6;
-            }
-        }
-
         @media (prefers-reduced-motion: reduce) {
             html {
                 scroll-behavior: auto;
@@ -893,6 +837,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="assets/css/refinements.css">
 </head>
 <body>
     <div class="shell">
@@ -908,7 +853,7 @@
                 <span>Ontario, Canada</span>
             </div>
             <div class="profile-photo">
-                <img src="photo.jpg" alt="Portrait of Hongsheng Zhong">
+                <img src="assets/avatar-v2.png" width="120" height="120" decoding="async" alt="Portrait of Hongsheng Zhong">
             </div>
             <h1>Ben Zhong</h1>
             <p class="subtitle">
@@ -1360,10 +1305,14 @@
                 root.classList.remove("theme-dark", "theme-light");
                 root.classList.add(theme);
                 icon.className = theme === "theme-light" ? "fal fa-sun" : "fal fa-moon";
-                localStorage.setItem("site-theme", theme);
+                toggle.setAttribute("aria-pressed", String(theme === "theme-light"));
+                toggle.setAttribute("aria-label", theme === "theme-light" ? "Switch to dark theme" : "Switch to light theme");
+                try { localStorage.setItem("site-theme", theme); } catch (_) {}
             }
 
-            applyTheme("theme-dark");
+            var savedTheme;
+            try { savedTheme = localStorage.getItem("site-theme"); } catch (_) {}
+            applyTheme(savedTheme === "theme-light" ? "theme-light" : "theme-dark");
 
             toggle.addEventListener("click", function() {
                 applyTheme(root.classList.contains("theme-light") ? "theme-dark" : "theme-light");
@@ -1446,79 +1395,30 @@
             var hero = document.querySelector(".hero-card");
             var fluidFrame;
 
-            if (!hero) return;
+            if (!hero || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
             hero.addEventListener("pointermove", function(event) {
                 var bounds = hero.getBoundingClientRect();
-                var x = ((event.clientX - bounds.left) / bounds.width) * 100;
-                var y = ((event.clientY - bounds.top) / bounds.height) * 100;
+                // Match the pseudo-element's padding-box origin, including the border offset.
+                var x = event.clientX - bounds.left - hero.clientLeft;
+                var y = event.clientY - bounds.top - hero.clientTop;
 
                 window.cancelAnimationFrame(fluidFrame);
                 fluidFrame = window.requestAnimationFrame(function() {
-                    hero.style.setProperty("--fluid-x", x.toFixed(2) + "%");
-                    hero.style.setProperty("--fluid-y", y.toFixed(2) + "%");
+                    hero.style.setProperty("--fluid-x", x.toFixed(2) + "px");
+                    hero.style.setProperty("--fluid-y", y.toFixed(2) + "px");
                 });
             });
 
             hero.addEventListener("pointerleave", function() {
+                window.cancelAnimationFrame(fluidFrame);
                 hero.style.setProperty("--fluid-x", "76%");
                 hero.style.setProperty("--fluid-y", "22%");
             });
         })();
 
-        (function() {
-            var root = document.documentElement;
-            var targetPositions = {};
-            var resizeFrame;
-
-            function rebuildTargetPositions() {
-                root.classList.add("is-measuring-stack");
-                document.body.offsetHeight;
-
-                document.querySelectorAll(".content > .panel[id]").forEach(function(panel) {
-                    targetPositions[panel.id] = panel.getBoundingClientRect().top + window.scrollY;
-                });
-
-                root.classList.remove("is-measuring-stack");
-            }
-
-            function scrollToTarget(id) {
-                if (typeof targetPositions[id] !== "number") {
-                    rebuildTargetPositions();
-                }
-
-                if (typeof targetPositions[id] !== "number") return;
-
-                window.scrollTo({
-                    top: Math.max(0, targetPositions[id] - 24),
-                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-                });
-            }
-
-            document.addEventListener("click", function(event) {
-                var link = event.target.closest('a[href^="#"]');
-                if (!link) return;
-
-                var id = link.getAttribute("href").slice(1);
-                if (!id || !document.getElementById(id)) return;
-
-                event.preventDefault();
-                scrollToTarget(id);
-            });
-
-            rebuildTargetPositions();
-
-            window.addEventListener("load", rebuildTargetPositions, { once: true });
-            window.addEventListener("resize", function() {
-                window.cancelAnimationFrame(resizeFrame);
-                resizeFrame = window.requestAnimationFrame(rebuildTargetPositions);
-            });
-
-            if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(rebuildTargetPositions);
-            }
-        })();
 
     </script>
+    <script src="assets/js/refinements.js" defer></script>
 </body>
 </html>
