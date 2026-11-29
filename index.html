@@ -840,6 +840,7 @@
     <link rel="stylesheet" href="assets/css/refinements.css">
 </head>
 <body>
+    <canvas id="fluorescence" aria-hidden="true"></canvas>
     <div class="shell">
         <aside class="rail">
             <div class="rail-top">
@@ -1392,33 +1393,12 @@
                 observer.observe(panel);
             });
 
-            var hero = document.querySelector(".hero-card");
-            var fluidFrame;
 
-            if (!hero || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-
-            hero.addEventListener("pointermove", function(event) {
-                var bounds = hero.getBoundingClientRect();
-                // Match the pseudo-element's padding-box origin, including the border offset.
-                var x = event.clientX - bounds.left - hero.clientLeft;
-                var y = event.clientY - bounds.top - hero.clientTop;
-
-                window.cancelAnimationFrame(fluidFrame);
-                fluidFrame = window.requestAnimationFrame(function() {
-                    hero.style.setProperty("--fluid-x", x.toFixed(2) + "px");
-                    hero.style.setProperty("--fluid-y", y.toFixed(2) + "px");
-                });
-            });
-
-            hero.addEventListener("pointerleave", function() {
-                window.cancelAnimationFrame(fluidFrame);
-                hero.style.setProperty("--fluid-x", "76%");
-                hero.style.setProperty("--fluid-y", "22%");
-            });
         })();
 
 
     </script>
     <script src="assets/js/refinements.js" defer></script>
+    <script src="assets/js/fluorescence.js" defer></script>
 </body>
 </html>
