@@ -5,42 +5,54 @@
 
     // Pointer effects never control visibility, content or navigation.
     document.querySelectorAll('.project-card, .skill-card').forEach(function (card) {
-        var frame;
+        var frame = null;
+        var pointerX = 0;
+        var pointerY = 0;
         card.addEventListener('pointermove', function (event) {
             if (motion.matches || !finePointer.matches) return;
-            var rect = card.getBoundingClientRect();
-            var x = event.clientX - rect.left;
-            var y = event.clientY - rect.top;
-            cancelAnimationFrame(frame);
+            pointerX = event.clientX;
+            pointerY = event.clientY;
+            if (frame !== null) return;
             frame = requestAnimationFrame(function () {
+                frame = null;
+                var rect = card.getBoundingClientRect();
+                var x = pointerX - rect.left;
+                var y = pointerY - rect.top;
                 card.style.setProperty('--spot-x', x + 'px');
                 card.style.setProperty('--spot-y', y + 'px');
                 card.style.setProperty('--tilt-x', ((.5 - y / rect.height) * 3).toFixed(2) + 'deg');
                 card.style.setProperty('--tilt-y', ((x / rect.width - .5) * 3).toFixed(2) + 'deg');
             });
-        });
+        }, { passive: true });
         card.addEventListener('pointerleave', function () {
             cancelAnimationFrame(frame);
+            frame = null;
             card.style.setProperty('--tilt-x', '0deg');
             card.style.setProperty('--tilt-y', '0deg');
         });
     });
 
     document.querySelectorAll('.hero-actions .btn, .hero-actions .btn-secondary').forEach(function (button) {
-        var frame;
+        var frame = null;
+        var pointerX = 0;
+        var pointerY = 0;
         button.addEventListener('pointermove', function (event) {
             if (motion.matches || !finePointer.matches) return;
-            var rect = button.getBoundingClientRect();
-            var x = Math.max(-4, Math.min(4, (event.clientX - rect.left - rect.width / 2) * .07));
-            var y = Math.max(-3, Math.min(3, (event.clientY - rect.top - rect.height / 2) * .1));
-            cancelAnimationFrame(frame);
+            pointerX = event.clientX;
+            pointerY = event.clientY;
+            if (frame !== null) return;
             frame = requestAnimationFrame(function () {
+                frame = null;
+                var rect = button.getBoundingClientRect();
+                var x = Math.max(-4, Math.min(4, (pointerX - rect.left - rect.width / 2) * .07));
+                var y = Math.max(-3, Math.min(3, (pointerY - rect.top - rect.height / 2) * .1));
                 button.style.setProperty('--magnet-x', x + 'px');
                 button.style.setProperty('--magnet-y', y + 'px');
             });
-        });
+        }, { passive: true });
         button.addEventListener('pointerleave', function () {
             cancelAnimationFrame(frame);
+            frame = null;
             button.style.removeProperty('--magnet-x');
             button.style.removeProperty('--magnet-y');
         });
@@ -48,7 +60,8 @@
 
     var sections = Array.from(document.querySelectorAll('.content > section[id]'));
     var links = Array.from(document.querySelectorAll('.mini-nav a, .mobile-nav a'));
-    var scrollFrame;
+    var scrollFrame = null;
+    var activeSection;
     function updateCurrentSection() {
         var current = sections[0];
         var threshold = window.innerHeight * .35;
@@ -58,14 +71,19 @@
         if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8) {
             current = sections[sections.length - 1];
         }
+        if (current === activeSection) return;
+        activeSection = current;
         links.forEach(function (link) {
             if (current && link.hash === '#' + current.id) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');
         });
     }
     window.addEventListener('scroll', function () {
-        cancelAnimationFrame(scrollFrame);
-        scrollFrame = requestAnimationFrame(updateCurrentSection);
+        if (scrollFrame !== null) return;
+        scrollFrame = requestAnimationFrame(function () {
+            scrollFrame = null;
+            updateCurrentSection();
+        });
     }, { passive: true });
     window.addEventListener('resize', updateCurrentSection);
     updateCurrentSection();
@@ -120,6 +138,7 @@
         function play(delay) {
             cancelAnimationFrame(frame);
             if (reducedMotion.matches) { restore(); return; }
+            characters.forEach(function (item) { item.settled = false; });
             var start;
             var lastTick = -1;
             function update(now) {
@@ -129,9 +148,11 @@
                 if (elapsed >= 0 && tick !== lastTick) {
                     lastTick = tick;
                     characters.forEach(function (item, index) {
+                        if (item.settled) return;
                         var settled = elapsed >= 180 + (index / Math.max(1, characters.length - 1)) * 650;
                         item.overlay.textContent = settled ? item.letter : alphabet[Math.floor(Math.random() * alphabet.length)];
                         item.glyph.classList.toggle('is-decoding', !settled);
+                        item.settled = settled;
                     });
                 }
                 if (elapsed < 900 && !reducedMotion.matches) frame = requestAnimationFrame(update);

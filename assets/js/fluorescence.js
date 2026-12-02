@@ -14,6 +14,11 @@
     var width = 0;
     var height = 0;
     var particles = [];
+    var sprites = [];
+    var intensityLevels = [.08, .14, .22, .32, .45, .6, .8, 1, 1.25, 1.6, 2.2, 3];
+    var hueStep = 10;
+    var spriteSize = 64;
+    var resizeFrame = null;
     var frame = null;
     var lastTime = 0;
     var tick = 0;
@@ -23,7 +28,8 @@
     function resize() {
         width = window.innerWidth;
         height = window.innerHeight;
-        var ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+        // Bound the full-screen fill cost on high-resolution displays.
+        var ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2000000 / (width * height)));
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -51,6 +57,30 @@
         source.y = height / 2 + Math.sin(source.angle) * height / 2 * distance;
     }
 
+    function buildSprites() {
+        // Render the original glow once per color/intensity instead of per particle/frame.
+        sprites = [];
+        for (var hue = 0; hue < 360; hue += hueStep) {
+            var row = [];
+            intensityLevels.forEach(function (intensity) {
+                var image = document.createElement('canvas');
+                image.width = image.height = spriteSize;
+                var brush = image.getContext('2d');
+                var light = lightTheme ? Math.max(27, 48 - intensity * 7) : Math.min(88, 15 + intensity * 35);
+                var alpha = Math.min(.95, .5 + intensity * .4);
+                var color = 'hsla(' + hue + ',80%,' + light + '%,' + alpha + ')';
+                brush.fillStyle = color;
+                brush.shadowColor = color;
+                brush.shadowBlur = Math.min(16, intensity * 9);
+                brush.beginPath();
+                brush.arc(spriteSize / 2, spriteSize / 2, Math.min(5, Math.max(.65, 4.5 * intensity)), 0, tau);
+                brush.fill();
+                row.push(image);
+            });
+            sprites.push(row);
+        }
+    }
+
     function paint(delta) {
         // Clearing to transparency keeps both site color themes intact.
         context.clearRect(0, 0, width, height);
@@ -65,15 +95,12 @@
             var dy = y - source.y;
             var intensity = Math.min(3, reach / Math.max(12, Math.hypot(dx, dy)));
             var hue = (particle.angle / tau * 360 + tick) % 360;
-            var light = lightTheme ? Math.max(27, 48 - intensity * 7) : Math.min(88, 15 + intensity * 35);
-            var alpha = Math.min(.95, .5 + intensity * .4);
-            var color = 'hsla(' + hue + ',80%,' + light + '%,' + alpha + ')';
-            context.fillStyle = color;
-            context.shadowColor = color;
-            context.shadowBlur = Math.min(16, intensity * 9);
-            context.beginPath();
-            context.arc(x, y, Math.min(5, Math.max(.65, particle.size * intensity)), 0, tau);
-            context.fill();
+            var level = 0;
+            while (level < intensityLevels.length - 1 && intensity > (intensityLevels[level] + intensityLevels[level + 1]) / 2) level++;
+            var hueIndex = Math.round(hue / hueStep) % sprites.length;
+            var scale = particle.size / 4.5;
+            var size = spriteSize * scale;
+            context.drawImage(sprites[hueIndex][level], x - size / 2, y - size / 2, size, size);
         });
         context.shadowBlur = 0;
         context.globalCompositeOperation = 'source-over';
@@ -113,11 +140,21 @@
     window.addEventListener('blur', releaseSource);
     document.addEventListener('visibilitychange', syncAnimation);
     motion.addEventListener('change', syncAnimation);
-    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('resize', function () {
+        if (resizeFrame !== null) return;
+        resizeFrame = requestAnimationFrame(function () {
+            resizeFrame = null;
+            resize();
+        });
+    }, { passive: true });
     new MutationObserver(function () {
-        lightTheme = document.documentElement.classList.contains('theme-light');
+        var nextTheme = document.documentElement.classList.contains('theme-light');
+        if (nextTheme === lightTheme) return;
+        lightTheme = nextTheme;
+        buildSprites();
         if (motion.matches) paint(0);
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    buildSprites();
     resize();
     syncAnimation();
 })();
